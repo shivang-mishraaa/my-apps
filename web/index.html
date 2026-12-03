@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>FinTrack - Daily Expense Tracker & Budget Calculator</title>
+  
+  <!-- iOS Meta Tags for PWA & Home Screen -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FinTrack">
+  <meta name="theme-color" content="#0B111E">
+  <meta name="description" content="Instant 1-tap daily expense tracker and real-time cash & UPI balance calculator on the go.">
+
+  <!-- Icons & Manifest -->
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+
+  <!-- React 18 Vendor Bundles (offline local) -->
+  <script src="vendor/react.production.min.js"></script>
+  <script src="vendor/react-dom.production.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0B111E;
+      --surface: #131C2E;
+      --surface-elevated: #1A263D;
+      --border: #283854;
+      --text: #F1F5F9;
+      --text-muted: #94A3B8;
+      --emerald: #10B981;
+      --emerald-light: #34D399;
+      --coral: #F43F5E;
+      --upi: #6366F1;
+      --cash: #10B981;
+      --amber: #F59E0B;
+      --cyan: #06B6D4;
+      --purple: #8B5CF6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Plus Jakarta Sans", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: -webkit-fill-available;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Safe area handling for iPhone Notch & Home Indicator */
+    .app-container {
+      max-width: 540px;
+      margin: 0 auto;
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-bottom: max(74px, calc(env(safe-area-inset-bottom) + 64px));
+      position: relative;
+    }
+
+    .main-content {
+      flex: 1;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Bottom Nav Bar */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(19, 28, 46, 0.95);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding-top: 8px;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+      z-index: 100;
+    }
+
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 18px;
+      border-radius: 12px;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .nav-item.active {
+      color: var(--emerald);
+    }
+
+    .nav-item.active .nav-icon-box {
+      background: rgba(16, 185, 129, 0.16);
+      color: var(--emerald);
+    }
+
+    .nav-icon-box {
+      width: 38px;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 14px;
+      transition: all 0.2s ease;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+    }
+
+    /* Hero Balance Card */
+    .hero-card {
+      background: linear-gradient(180deg, var(--surface-elevated) 0%, var(--surface) 100%);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 18px 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .hero-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .hero-badge {
+      font-size: 11px;
+      letter-spacing: 1px;
+      font-weight: 700;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .hero-balance {
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin: 10px 0 14px 0;
+      color: var(--text);
+    }
+
+    .balance-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .split-item {
+      background: rgba(11, 17, 30, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .split-item.active {
+      border-color: var(--active-color);
+      background: rgba(99, 102, 241, 0.12);
+    }
+
+    .split-item.active-cash {
+      border-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.12);
+    }
+
+    .split-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .split-val {
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    /* Live Calculator Preview Banner */
+    .preview-banner {
+      margin-top: 12px;
+      background: rgba(244, 63, 94, 0.12);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Calculator Input Section */
+    .calc-display {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+    }
+
+    .mode-toggle {
+      display: flex;
+      background: rgba(11, 17, 30, 0.8);
+      border-radius: 12px;
+      padding: 3px;
+      width: fit-content;
+    }
+
+    .toggle-opt {
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-muted);
+      transition: all 0.2s ease;
+    }
+
+    .toggle-opt.selected-upi {
+      background: var(--upi);
+      color: #fff;
+    }
+
+    .toggle-opt.selected-cash {
+      background: var(--cash);
+      color: #fff;
+    }
+
+    .calc-amount-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin: 12px 0 8px 0;
+    }
+
+    .calc-big-amount {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--coral);
+      letter-spacing: -0.5px;
+    }
+
+    .calc-big-amount.empty {
+      color: rgba(148, 163, 184, 0.4);
+    }
+
+    .calc-eval-result {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+
+    /* Quick Chips */
+    .quick-chips {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .chip-btn {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 8px 0;
+      border-radius: 10px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.1s active;
+    }
+
+    .chip-btn:active {
+      transform: scale(0.96);
+      background: var(--border);
+    }
+
+    /* Keypad Grid */
+    .keypad-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .key-btn {
+      height: 48px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      color: var(--text);
+      font-size: 19px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.1s ease;
+    }
+
+    .key-btn:active {
+      transform: scale(0.95);
+      background: var(--surface-elevated);
+    }
+
+    .key-btn.action-key {
+      background: var(--surface-elevated);
+      color: var(--emerald);
+    }
+
+    .key-btn.clear-key {
+      background: var(--surface-elevated);
+      color: var(--coral);
+      font-size: 16px;
+    }
+
+    /* 1-Tap Category Grid */
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .category-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .category-card {
+      height: 78px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+
+    .category-card:active {
+      transform: scale(0.96);
+    }
+
+    .category-card.selected {
+      border-width: 2px;
+      border-color: var(--cat-color);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .category-icon-bubble {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bubble-bg);
+      color: var(--cat-color);
+    }
+
+    .category-name {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 90%;
+    }
+
+    /* Primary Subtract & Log Button */
+    .primary-btn {
+      width: 100%;
+      height: 52px;
+      border-radius: 16px;
+      background: var(--coral);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: none;
+      cursor: pointer;
+      margin-top: 8px;
+      box-shadow: 0 4px 16px rgba(244, 63, 94, 0.35);
+      transition: transform 0.1s ease;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Expense List Items */
+    .expense-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .expense-item-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .badge-method {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .badge-upi {
+      background: rgba(99, 102, 241, 0.15);
+      color: var(--upi);
+    }
+
+    .badge-cash {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--cash);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: max(80px, calc(env(safe-area-inset-bottom) + 74px));
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1E293B;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 30px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 200;
+      border: 1px solid var(--border);
+      animation: toastIn 0.25s ease-out;
+    }
+
+    .toast-undo {
+      color: var(--emerald-light);
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 15px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    /* Modal / Bottom Sheet */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 300;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-sheet {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-radius: 28px 28px 0 0;
+      width: 100%;
+      max-width: 540px;
+      padding: 20px 24px max(24px, env(safe-area-inset-bottom));
+      max-height: 85vh;
+      overflow-y: auto;
+      animation: sheetUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes sheetUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .input-field {
+      width: 100%;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: #fff;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 16px;
+      font-weight: 600;
+      outline: none;
+      margin-top: 6px;
+    }
+
+    .input-field:focus {
+      border-color: var(--emerald);
+    }
+
+    /* PWA Install Banner */
+    .pwa-banner {
+      background: linear-gradient(90deg, rgba(99,102,241,0.2) 0%, rgba(16,185,129,0.2) 100%);
+      border: 1px solid rgba(99,102,241,0.3);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* SVG Donut Chart */
+    .chart-container {
+      position: relative;
+      width: 180px;
+      height: 180px;
+      margin: 10px auto;
+    }
+
+    .chart-center {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script>
+    // Register Service Worker for 100% offline iPhone PWA
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('service-worker.js').catch(err => {
+          console.log('SW registration note:', err);
+        });
+      });
+    }
+
+    const { useState, useEffect, useMemo, createElement: h } = React;
+
+    // Currency Formatter
+    const formatCurrency = (amt, symbol = '₹') => {
+      const num = Number(amt) || 0;
+      const formatted = Math.abs(num).toLocaleString('en-IN', {
+        maximumFractionDigits: 2,
+        minimumFractionDigits: 0
+      });
+      return num < 0 ? `-${symbol}${formatted}` : `${symbol}${formatted}`;
+    };
+
+    // Category Definitions
+    const CATEGORIES = [
+      { id: 'food', name: 'Food & Meals', icon: '🍔', color: '#F97316' },
+      { id: 'groceries', name: 'Groceries', icon: '🛒', color: '#10B981' },
+      { id: 'chai_snacks', name: 'Chai & Snacks', icon: '☕', color: '#F59E0B' },
+      { id: 'travel', name: 'Travel & Fuel', icon: '🚖', color: '#06B6D4' },
+      { id: 'shopping', name: 'Shopping', icon: '🛍️', color: '#8B5CF6' },
+      { id: 'bills', name: 'Bills & Recharge', icon: '⚡', color: '#EAB308' },
+      { id: 'health', name: 'Health & Meds', icon: '💊', color: '#EF4444' },
+      { id: 'entertainment', name: 'Entertainment', icon: '🎬', color: '#EC4899' },
+      { id: 'others', name: 'Others', icon: '📦', color: '#64748B' }
+    ];
+
+    function App() {
+      // Tab Navigation: 'log', 'analytics', 'report'
+      const [activeTab, setActiveTab] = useState('log');
+
+      // LocalStorage Persistent State
+      const [wallet, setWallet] = useState(() => {
+        const saved = localStorage.getItem('fintrack_wallet');
+        if (saved) {
+          try { return JSON.parse(saved); } catch (e) {}
+        }
+        return { cash: 3500, upi: 15000 };
+      });
+
+      const [expenses, setExpenses] = useState(() => {
+        const saved = localStorage.getItem('fintrack_expenses');
+        if (saved) {
+          try { return JSON.parse(saved); } catch (e) {}
+        }
+        // Initial sample records so user sees functionality immediately
+        return [
+          { id: 1, amount: 80, category: 'chai_snacks', paymentMethod: 'UPI', note: 'Tea & samosa', timestamp: Date.now() - 3600000 * 2 },
+          { id: 2, amount: 450, category: 'food', paymentMethod: 'UPI', note: 'Lunch with colleagues', timestamp: Date.now() - 3600000 * 4 },
+          { id: 3, amount: 150, category: 'travel', paymentMethod: 'CASH', note: 'Auto rickshaw', timestamp: Date.now() - 3600000 * 6 }
+        ];
+      });
+
+      // Calculator & Input State
+      const [expression, setExpression] = useState('');
+      const [selectedMethod, setSelectedMethod] = useState('UPI'); // 'UPI' or 'CASH'
+      const [selectedCategory, setSelectedCategory] = useState(CATEGORIES[0]);
+      const [note, setNote] = useState('');
+      const [showNoteInput, setShowNoteInput] = useState(false);
+
+      // Modals & Feedback
+      const [showAdjustModal, setShowAdjustModal] = useState(false);
+      const [toast, setToast] = useState(null);
+      const [lastLoggedExpense, setLastLoggedExpense] = useState(null);
+
+      // Analytics Range
+      const [analyticsRange, setAnalyticsRange] = useState('month'); // 'today', 'week', 'month', 'all'
+
+      // Monthly Report Navigation
+      const now = new Date();
+      const [reportYear, setReportYear] = useState(now.getFullYear());
+      const [reportMonth, setReportMonth] = useState(now.getMonth() + 1); // 1-12
+
+      // Save to localStorage whenever state changes
+      useEffect(() => {
+        localStorage.setItem('fintrack_wallet', JSON.stringify(wallet));
+      }, [wallet]);
+
+      useEffect(() => {
+        localStorage.setItem('fintrack_expenses', JSON.stringify(expenses));
+      }, [expenses]);
+
+      // Evaluated Amount from Expression (supports + and -)
+      const evaluatedAmount = useMemo(() => {
+        if (!expression.trim()) return 0;
+        const clean = expression.replace(/\s+/g, '');
+        try {
+          const plusTokens = clean.split('+');
+          let total = 0;
+          for (const token of plusTokens) {
+            if (token.includes('-')) {
+              const minusTokens = token.split('-');
+              const first = parseFloat(minusTokens[0]) || 0;
+              const sub = minusTokens.slice(1).reduce((acc, v) => acc + (parseFloat(v) || 0), 0);
+              total += (first - sub);
+            } else {
+              total += (parseFloat(token) || 0);
+            }
+          }
+          return Math.max(0, total);
+        } catch (e) {
+          return 0;
+        }
+      }, [expression]);
+
+      const totalBalance = wallet.cash + wallet.upi;
+      const activeMethodBalance = selectedMethod === 'UPI' ? wallet.upi : wallet.cash;
+      const activeMethodRemaining = activeMethodBalance - evaluatedAmount;
+
+      // Keypad Actions
+      const handleDigit = (digit) => {
+        if (navigator.vibrate) navigator.vibrate(10);
+        if (digit === '.') {
+          const lastToken = expression.split(/[\+\-]/).pop() || '';
+          if (lastToken.includes('.')) return;
+          if (!lastToken) {
+            setExpression(prev => prev + '0.');
+            return;
+          }
+        }
+        if (expression === '0' && digit !== '.') {
+          setExpression(digit);
+        } else {
+          setExpression(prev => prev + digit);
+        }
+      };
+
+      const handleOperator = (op) => {
+        if (navigator.vibrate) navigator.vibrate(12);
+        const trimmed = expression.trim();
+        if (!trimmed) return;
+        if (trimmed.endsWith('+') || trimmed.endsWith('-') || trimmed.endsWith('.')) {
+          setExpression(trimmed.slice(0, -1) + ` ${op} `);
+        } else {
+          setExpression(trimmed + ` ${op} `);
+        }
+      };
+
+      const handleBackspace = () => {
+        if (navigator.vibrate) navigator.vibrate(12);
+        setExpression(prev => {
+          const trimmed = prev.trimEnd();
+          return trimmed.length > 0 ? trimmed.slice(0, -1).trimEnd() : '';
+        });
+      };
+
+      const handleClear = () => {
+        if (navigator.vibrate) navigator.vibrate(15);
+        setExpression('');
+        setNote('');
+      };
+
+      const handleAddQuick = (amt) => {
+        if (navigator.vibrate) navigator.vibrate(10);
+        const cur = evaluatedAmount;
+        const next = cur + amt;
+        setExpression(next % 1 === 0 ? next.toString() : next.toFixed(2));
+      };
+
+      // 1-Tap Category Log!
+      const handleOneTapLog = (category) => {
+        if (evaluatedAmount <= 0) {
+          showToastMessage('Please enter an amount first');
+          return;
+        }
+        if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+
+        const amt = evaluatedAmount;
+        const newExpense = {
+          id: Date.now(),
+          amount: amt,
+          category: category.id,
+          paymentMethod: selectedMethod,
+          note: note.trim(),
+          timestamp: Date.now()
+        };
+
+        // Deduct from wallet atomically
+        setWallet(prev => ({
+          ...prev,
+          upi: selectedMethod === 'UPI' ? prev.upi - amt : prev.upi,
+          cash: selectedMethod === 'CASH' ? prev.cash - amt : prev.cash
+        }));
+
+        setExpenses(prev => [newExpense, ...prev]);
+        setLastLoggedExpense(newExpense);
+        setExpression('');
+        setNote('');
+        showToastMessage(`Logged ${formatCurrency(amt)} under ${category.name}`, true);
+      };
+
+      const undoExpense = () => {
+        if (!lastLoggedExpense) return;
+        // Refund
+        setWallet(prev => ({
+          ...prev,
+          upi: lastLoggedExpense.paymentMethod === 'UPI' ? prev.upi + lastLoggedExpense.amount : prev.upi,
+          cash: lastLoggedExpense.paymentMethod === 'CASH' ? prev.cash + lastLoggedExpense.amount : prev.cash
+        }));
+        setExpenses(prev => prev.filter(e => e.id !== lastLoggedExpense.id));
+        setLastLoggedExpense(null);
+        showToastMessage(`Restored ${formatCurrency(lastLoggedExpense.amount)} to balance`);
+      };
+
+      const deleteExpense = (exp) => {
+        if (navigator.vibrate) navigator.vibrate(15);
+        setWallet(prev => ({
+          ...prev,
+          upi: exp.paymentMethod === 'UPI' ? prev.upi + exp.amount : prev.upi,
+          cash: exp.paymentMethod === 'CASH' ? prev.cash + exp.amount : prev.cash
+        }));
+        setExpenses(prev => prev.filter(e => e.id !== exp.id));
+        showToastMessage(`Deleted ${formatCurrency(exp.amount)} expense`);
+      };
+
+      const showToastMessage = (msg, canUndo = false) => {
+        setToast({ msg, canUndo });
+        setTimeout(() => setToast(null), 3500);
+      };
+
+      // Today's Expenses
+      const todayExpenses = useMemo(() => {
+        const startOfToday = new Date();
+        startOfToday.setHours(0, 0, 0, 0);
+        return expenses.filter(e => e.timestamp >= startOfToday.getTime());
+      }, [expenses]);
+
+      const todayTotalSpent = useMemo(() => {
+        return todayExpenses.reduce((sum, e) => sum + e.amount, 0);
+      }, [todayExpenses]);
+
+      // Month Expenses for Report
+      const monthExpenses = useMemo(() => {
+        const start = new Date(reportYear, reportMonth - 1, 1).getTime();
+        const end = new Date(reportYear, reportMonth, 1).getTime();
+        return expenses.filter(e => e.timestamp >= start && e.timestamp < end);
+      }, [expenses, reportYear, reportMonth]);
+
+      const monthTotalSpent = useMemo(() => monthExpenses.reduce((sum, e) => sum + e.amount, 0), [monthExpenses]);
+      const monthUpiSpent = useMemo(() => monthExpenses.filter(e => e.paymentMethod === 'UPI').reduce((sum, e) => sum + e.amount, 0), [monthExpenses]);
+      const monthCashSpent = useMemo(() => monthExpenses.filter(e => e.paymentMethod === 'CASH').reduce((sum, e) => sum + e.amount, 0), [monthExpenses]);
+
+      // Category breakdown for Month Report
+      const categoryStats = useMemo(() => {
+        const map = {};
+        monthExpenses.forEach(e => {
+          map[e.category] = (map[e.category] || 0) + e.amount;
+        });
+        return CATEGORIES.map(cat => {
+          const total = map[cat.id] || 0;
+          const pct = monthTotalSpent > 0 ? (total / monthTotalSpent) * 100 : 0;
+          return { ...cat, total, pct };
+        }).filter(c => c.total > 0).sort((a, b) => b.total - a.total);
+      }, [monthExpenses, monthTotalSpent]);
+
+      // Top Category
+      const topCategory = categoryStats[0];
+
+      // Share Monthly Report via iOS Web Share API
+      const handleShareReport = () => {
+        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const monthTitle = `${monthNames[reportMonth - 1]} ${reportYear}`;
+
+        let text = `📊 FinTrack Monthly Report: ${monthTitle}\n`;
+        text += `━━━━━━━━━━━━━━━━━━━━━\n`;
+        text += `💰 Total Spent: ${formatCurrency(monthTotalSpent)}\n`;
+        text += `📱 UPI / Online: ${formatCurrency(monthUpiSpent)}\n`;
+        text += `💵 Cash in Hand: ${formatCurrency(monthCashSpent)}\n`;
+        if (topCategory) {
+          text += `⭐ Top Category: ${topCategory.name} (${formatCurrency(topCategory.total)})\n`;
+        }
+        text += `━━━━━━━━━━━━━━━━━━━━━\n`;
+        text += `📁 Category Breakdown:\n`;
+        categoryStats.forEach(c => {
+          text += ` • ${c.name}: ${formatCurrency(c.total)} (${c.pct.toFixed(1)}%)\n`;
+        });
+        text += `━━━━━━━━━━━━━━━━━━━━━\n`;
+        text += `Tracked seamlessly on FinTrack`;
+
+        if (navigator.share) {
+          navigator.share({
+            title: `FinTrack Report - ${monthTitle}`,
+            text: text
+          }).catch(() => {});
+        } else {
+          navigator.clipboard.writeText(text);
+          showToastMessage('Monthly report copied to clipboard!');
+        }
+      };
+
+      // RENDER
+      return h('div', { className: 'app-container' },
+        // PWA iOS Installation Hint Banner
+        window.navigator.standalone ? null : h('div', { style: { padding: '8px 16px 0 16px' } },
+          h('div', { className: 'pwa-banner' },
+            h('span', null, '📲 ', h('strong', null, 'Install on iPhone:'), ' Tap ', h('strong', null, 'Share (⎋)'), ' then ', h('strong', null, 'Add to Home Screen')),
+            h('span', { style: { opacity: 0.6, fontSize: '11px' } }, 'Offline PWA')
+          )
+        ),
+
+        // Main Tab Content
+        h('div', { className: 'main-content' },
+          // TAB 1: QUICK LOG & REAL-TIME CALCULATOR
+          activeTab === 'log' && h(React.Fragment, null,
+            // Hero Balance Card
+            h('div', { className: 'hero-card' },
+              h('div', { className: 'hero-header' },
+                h('div', { className: 'hero-badge' },
+                  h('span', { style: { color: 'var(--emerald)', fontSize: '14px' } }, '●'),
+                  'TOTAL BALANCE'
+                ),
+                h('button', { className: 'pill-btn', onClick: () => setShowAdjustModal(true) },
+                  '✎ Set Balance'
+                )
+              ),
+              h('div', { className: 'hero-balance', style: { color: totalBalance < 0 ? 'var(--coral)' : 'var(--text)' } },
+                formatCurrency(totalBalance)
+              ),
+              // Split Cards
+              h('div', { className: 'balance-split' },
+                h('div', {
+                  className: `split-item ${selectedMethod === 'UPI' ? 'active' : ''}`,
+                  style: { '--active-color': 'var(--upi)' },
+                  onClick: () => setSelectedMethod('UPI')
+                },
+                  h('div', { className: 'split-label' }, '📱 UPI / Bank'),
+                  h('div', { className: 'split-val', style: { color: wallet.upi < 0 ? 'var(--coral)' : 'var(--text)' } },
+                    formatCurrency(wallet.upi)
+                  )
+                ),
+                h('div', {
+                  className: `split-item ${selectedMethod === 'CASH' ? 'active-cash' : ''}`,
+                  onClick: () => setSelectedMethod('CASH')
+                },
+                  h('div', { className: 'split-label' }, '💵 Cash in Hand'),
+                  h('div', { className: 'split-val', style: { color: wallet.cash < 0 ? 'var(--coral)' : 'var(--text)' } },
+                    formatCurrency(wallet.cash)
+                  )
+                )
+              ),
+
+              // Live Real-Time Subtraction Banner
+              evaluatedAmount > 0 && h('div', { className: 'preview-banner' },
+                h('div', null,
+                  h('span', { style: { color: 'var(--text-muted)', fontSize: '12px' } }, `${selectedMethod}: `),
+                  h('strong', null, formatCurrency(activeMethodBalance)),
+                  h('span', { style: { color: 'var(--coral)', fontWeight: 'bold' } }, ` - ${formatCurrency(evaluatedAmount)}`)
+                ),
+                h('div', { style: { color: activeMethodRemaining < 0 ? 'var(--coral)' : 'var(--emerald)', fontWeight: '800', fontSize: '15px' } },
+                  `➔ ${formatCurrency(activeMethodRemaining)}`
+                )
+              )
+            ),
+
+            // Calculator Amount & Channel Toggle
+            h('div', { className: 'calc-display' },
+              h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+                h('div', { className: 'mode-toggle' },
+                  h('div', {
+                    className: `toggle-opt ${selectedMethod === 'UPI' ? 'selected-upi' : ''}`,
+                    onClick: () => setSelectedMethod('UPI')
+                  }, '📱 UPI / Online'),
+                  h('div', {
+                    className: `toggle-opt ${selectedMethod === 'CASH' ? 'selected-cash' : ''}`,
+                    onClick: () => setSelectedMethod('CASH')
+                  }, '💵 Cash')
+                ),
+                h('div', { style: { display: 'flex', gap: '6px' } },
+                  h('button', {
+                    className: 'pill-btn',
+                    onClick: () => setShowNoteInput(!showNoteInput),
+                    style: { background: note ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.05)' }
+                  }, '📝 Note'),
+                  expression && h('button', { className: 'pill-btn', onClick: handleClear }, '✕ Clear')
+                )
+              ),
+
+              h('div', { className: 'calc-amount-row' },
+                h('div', { className: `calc-big-amount ${expression ? '' : 'empty'}` },
+                  expression ? `₹${expression}` : '₹0'
+                ),
+                (expression.includes('+') || expression.includes('-')) && h('div', { className: 'calc-eval-result' },
+                  `= ${formatCurrency(evaluatedAmount)}`
+                )
+              ),
+
+              // Optional Note Field
+              (showNoteInput || note) && h('input', {
+                className: 'input-field',
+                placeholder: 'Add brief note (e.g. chai, dinner, fuel)...',
+                value: note,
+                onChange: (e) => setNote(e.target.value)
+              }),
+
+              // Quick Preset Chips (+20, +50, +100, +200, +500)
+              h('div', { className: 'quick-chips' },
+                [20, 50, 100, 200, 500].map(amt =>
+                  h('div', {
+                    key: amt,
+                    className: 'chip-btn',
+                    onClick: () => handleAddQuick(amt)
+                  }, `+₹${amt}`)
+                )
+              )
+            ),
+
+            // Numeric Fast Keypad
+            h('div', { className: 'keypad-grid' },
+              ['7', '8', '9'].map(d => h('div', { key: d, className: 'key-btn', onClick: () => handleDigit(d) }, d)),
+              h('div', { className: 'key-btn clear-key', onClick: handleBackspace }, '⌫'),
+
+              ['4', '5', '6'].map(d => h('div', { key: d, className: 'key-btn', onClick: () => handleDigit(d) }, d)),
+              h('div', { className: 'key-btn action-key', onClick: () => handleOperator('+') }, '+'),
+
+              ['1', '2', '3'].map(d => h('div', { key: d, className: 'key-btn', onClick: () => handleDigit(d) }, d)),
+              h('div', { className: 'key-btn clear-key', onClick: handleClear }, 'C'),
+
+              h('div', { className: 'key-btn', onClick: () => handleDigit('0') }, '0'),
+              h('div', { className: 'key-btn', onClick: () => handleDigit('00') }, '00'),
+              h('div', { className: 'key-btn', onClick: () => handleDigit('.') }, '.'),
+              h('div', { className: 'key-btn action-key', onClick: () => handleOperator('-') }, '-')
+            ),
+
+            // 1-Tap Category Grid
+            h('div', null,
+              h('div', { className: 'section-title' },
+                h('span', null, '1-TAP LOG TO CATEGORY'),
+                evaluatedAmount > 0 && h('span', { style: { color: 'var(--coral)', textTransform: 'none' } }, 'Tap category to log instantly')
+              ),
+              h('div', { className: 'category-grid' },
+                CATEGORIES.map(cat => {
+                  const isSel = selectedCategory.id === cat.id;
+                  return h('div', {
+                    key: cat.id,
+                    className: `category-card ${isSel ? 'selected' : ''}`,
+                    style: {
+                      '--cat-color': cat.color,
+                      '--bubble-bg': `${cat.color}22`
+                    },
+                    onClick: () => {
+                      setSelectedCategory(cat);
+                      handleOneTapLog(cat);
+                    }
+                  },
+                    h('div', { className: 'category-icon-bubble' }, cat.icon),
+                    h('div', { className: 'category-name' }, cat.name)
+                  );
+                })
+              )
+            ),
+
+            // Primary Log Button
+            evaluatedAmount > 0 && h('button', {
+              className: 'primary-btn',
+              onClick: () => handleOneTapLog(selectedCategory)
+            }, `Subtract & Log ${formatCurrency(evaluatedAmount)}`),
+
+            // Today's Recent Expenses
+            h('div', { style: { marginTop: '10px' } },
+              h('div', { className: 'section-title' },
+                h('span', null, "TODAY'S TRANSACTIONS"),
+                todayTotalSpent > 0 && h('span', { style: { color: 'var(--coral)' } }, `Spent: ${formatCurrency(todayTotalSpent)}`)
+              ),
+              todayExpenses.length === 0
+                ? h('div', { className: 'card', style: { textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' } },
+                    'No expenses logged today yet. Key in an amount and tap a category!'
+                  )
+                : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+                    todayExpenses.map(exp => {
+                      const cat = CATEGORIES.find(c => c.id === exp.category) || CATEGORIES[8];
+                      const timeStr = new Date(exp.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                      return h('div', { key: exp.id, className: 'expense-item' },
+                        h('div', { className: 'expense-item-left' },
+                          h('div', {
+                            className: 'category-icon-bubble',
+                            style: { background: `${cat.color}22`, color: cat.color, width: '36px', height: '36px' }
+                          }, cat.icon),
+                          h('div', null,
+                            h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
+                              h('strong', { style: { fontSize: '14px' } }, cat.name),
+                              h('span', { className: `badge-method ${exp.paymentMethod === 'UPI' ? 'badge-upi' : 'badge-cash'}` }, exp.paymentMethod)
+                            ),
+                            h('div', { style: { fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' } },
+                              timeStr, exp.note ? ` • ${exp.note}` : ''
+                            )
+                          )
+                        ),
+                        h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+                          h('strong', { style: { color: 'var(--coral)', fontSize: '15px' } }, `-${formatCurrency(exp.amount)}`),
+                          h('button', {
+                            className: 'pill-btn',
+                            style: { padding: '4px 8px', fontSize: '11px', color: 'var(--text-muted)' },
+                            onClick: () => deleteExpense(exp)
+                          }, '✕')
+                        )
+                      );
+                    })
+                  )
+            )
+          ),
+
+          // TAB 2: ANALYTICS & DATA VISUALIZATION
+          activeTab === 'analytics' && h(React.Fragment, null,
+            h('div', { className: 'card' },
+              h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+                h('div', null,
+                  h('h3', { style: { fontSize: '18px', fontWeight: '800' } }, 'Spending Analytics'),
+                  h('p', { style: { fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' } }, 'Category distribution & Cash vs UPI channels')
+                ),
+                h('div', { style: { fontSize: '13px', fontWeight: '700', color: 'var(--coral)' } },
+                  formatCurrency(monthTotalSpent)
+                )
+              ),
+
+              // Donut Chart SVG
+              h('div', { className: 'chart-container' },
+                h('svg', { viewBox: '0 0 100 100', width: '100%', height: '100%' },
+                  categoryStats.length === 0
+                    ? h('circle', { cx: 50, cy: 50, r: 38, fill: 'none', stroke: '#1A263D', strokeWidth: 14 })
+                    : (() => {
+                        let accumulated = 0;
+                        return categoryStats.map((cat, i) => {
+                          const strokeDasharray = `${cat.pct * 2.38} 238.76`;
+                          const strokeDashoffset = -accumulated * 2.38;
+                          accumulated += cat.pct;
+                          return h('circle', {
+                            key: cat.id,
+                            cx: 50,
+                            cy: 50,
+                            r: 38,
+                            fill: 'none',
+                            stroke: cat.color,
+                            strokeWidth: 14,
+                            strokeDasharray: strokeDasharray,
+                            strokeDashoffset: strokeDashoffset,
+                            style: { transition: 'stroke-dasharray 0.5s ease' }
+                          });
+                        });
+                      })()
+                ),
+                h('div', { className: 'chart-center' },
+                  h('span', { style: { fontSize: '9px', fontWeight: '700', letterSpacing: '1px', color: 'var(--text-muted)' } }, 'THIS MONTH'),
+                  h('strong', { style: { fontSize: '15px', color: '#fff', marginTop: '2px' } }, formatCurrency(monthTotalSpent))
+                )
+              )
+            ),
+
+            // Cash vs UPI Split Meter
+            h('div', { className: 'card' },
+              h('div', { style: { display: 'flex', justifyContent: 'space-between', marginBottom: '10px' } },
+                h('strong', { style: { fontSize: '14px' } }, 'Cash vs UPI Breakdown'),
+                h('span', { style: { fontSize: '12px', color: 'var(--text-muted)' } }, `${monthExpenses.length} transactions`)
+              ),
+              // Segmented bar
+              h('div', { style: { height: '10px', borderRadius: '5px', overflow: 'hidden', display: 'flex', background: '#1A263D' } },
+                monthTotalSpent > 0 && h('div', {
+                  style: {
+                    width: `${(monthUpiSpent / monthTotalSpent) * 100}%`,
+                    background: 'var(--upi)',
+                    transition: 'width 0.4s ease'
+                  }
+                }),
+                monthTotalSpent > 0 && h('div', {
+                  style: {
+                    width: `${(monthCashSpent / monthTotalSpent) * 100}%`,
+                    background: 'var(--cash)',
+                    transition: 'width 0.4s ease'
+                  }
+                })
+              ),
+              h('div', { style: { display: 'flex', justifyContent: 'space-between', marginTop: '12px' } },
+                h('div', null,
+                  h('div', { style: { fontSize: '11px', color: 'var(--text-muted)' } }, '📱 UPI / Online'),
+                  h('strong', { style: { color: 'var(--upi)', fontSize: '14px' } }, formatCurrency(monthUpiSpent)),
+                  h('span', { style: { fontSize: '10px', color: 'var(--text-muted)', marginLeft: '4px' } },
+                    monthTotalSpent > 0 ? `(${(monthUpiSpent / monthTotalSpent * 100).toFixed(0)}%)` : ''
+                  )
+                ),
+                h('div', { style: { textAlign: 'right' } },
+                  h('div', { style: { fontSize: '11px', color: 'var(--text-muted)' } }, '💵 Cash in Hand'),
+                  h('strong', { style: { color: 'var(--cash)', fontSize: '14px' } }, formatCurrency(monthCashSpent)),
+                  h('span', { style: { fontSize: '10px', color: 'var(--text-muted)', marginLeft: '4px' } },
+                    monthTotalSpent > 0 ? `(${(monthCashSpent / monthTotalSpent * 100).toFixed(0)}%)` : ''
+                  )
+                )
+              )
+            ),
+
+            // Ranked Category Breakdown
+            h('div', { className: 'card' },
+              h('strong', { style: { fontSize: '14px', display: 'block', marginBottom: '12px' } }, 'Ranked Spending by Category'),
+              categoryStats.length === 0
+                ? h('p', { style: { fontSize: '13px', color: 'var(--text-muted)' } }, 'No expenses logged this month yet.')
+                : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
+                    categoryStats.map(cat =>
+                      h('div', { key: cat.id },
+                        h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' } },
+                          h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
+                            h('span', null, cat.icon),
+                            h('strong', { style: { fontSize: '13px' } }, cat.name)
+                          ),
+                          h('div', null,
+                            h('strong', { style: { fontSize: '13px', color: '#fff' } }, formatCurrency(cat.total)),
+                            h('span', { style: { fontSize: '11px', color: cat.color, marginLeft: '6px', fontWeight: 'bold' } }, `${cat.pct.toFixed(1)}%`)
+                          )
+                        ),
+                        h('div', { style: { height: '6px', background: '#1A263D', borderRadius: '3px', overflow: 'hidden' } },
+                          h('div', {
+                            style: {
+                              width: `${cat.pct}%`,
+                              background: cat.color,
+                              height: '100%',
+                              borderRadius: '3px',
+                              transition: 'width 0.4s ease'
+                            }
+                          })
+                        )
+                      )
+                    )
+                  )
+            )
+          ),
+
+          // TAB 3: MONTHLY SUMMARY REPORT
+          activeTab === 'report' && h(React.Fragment, null,
+            // Month Picker Card
+            h('div', { className: 'card', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+              h('button', {
+                className: 'pill-btn',
+                onClick: () => {
+                  if (reportMonth === 1) {
+                    setReportMonth(12);
+                    setReportYear(reportYear - 1);
+                  } else {
+                    setReportMonth(reportMonth - 1);
+                  }
+                }
+              }, '‹ Prev'),
+              h('div', { style: { textAlign: 'center' } },
+                h('div', { style: { fontSize: '11px', color: 'var(--emerald)', fontWeight: '700' } }, 'MONTHLY REPORT'),
+                h('strong', { style: { fontSize: '16px' } },
+                  new Date(reportYear, reportMonth - 1, 1).toLocaleDateString([], { month: 'long', year: 'numeric' })
+                )
+              ),
+              h('button', {
+                className: 'pill-btn',
+                onClick: () => {
+                  if (reportMonth === 12) {
+                    setReportMonth(1);
+                    setReportYear(reportYear + 1);
+                  } else {
+                    setReportMonth(reportMonth + 1);
+                  }
+                }
+              }, 'Next ›')
+            ),
+
+            // Summary Card
+            h('div', { className: 'hero-card' },
+              h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+                h('span', { className: 'hero-badge' }, 'TOTAL MONTH EXPENSES'),
+                h('button', {
+                  className: 'pill-btn',
+                  style: { background: 'rgba(16,185,129,0.15)', borderColor: 'var(--emerald)', color: 'var(--emerald)' },
+                  onClick: handleShareReport
+                }, '📤 Share Report')
+              ),
+              h('div', { className: 'hero-balance', style: { color: 'var(--coral)' } },
+                formatCurrency(monthTotalSpent)
+              ),
+              h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' } },
+                h('div', { className: 'split-item' },
+                  h('div', { className: 'split-label' }, '📈 Daily Average'),
+                  h('div', { className: 'split-val' }, formatCurrency(monthTotalSpent / 30))
+                ),
+                h('div', { className: 'split-item' },
+                  h('div', { className: 'split-label' }, '⭐ Top Category'),
+                  h('div', { className: 'split-val', style: { fontSize: '14px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } },
+                    topCategory ? topCategory.name : 'None'
+                  )
+                )
+              )
+            ),
+
+            // Monthly History
+            h('div', { className: 'section-title' }, 'TRANSACTION HISTORY'),
+            monthExpenses.length === 0
+              ? h('div', { className: 'card', style: { textAlign: 'center', color: 'var(--text-muted)' } },
+                  'No transactions recorded for this month.'
+                )
+              : h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+                  monthExpenses.map(exp => {
+                    const cat = CATEGORIES.find(c => c.id === exp.category) || CATEGORIES[8];
+                    const dateStr = new Date(exp.timestamp).toLocaleDateString([], { day: 'numeric', month: 'short' });
+                    return h('div', { key: exp.id, className: 'expense-item' },
+                      h('div', { className: 'expense-item-left' },
+                        h('div', { className: 'category-icon-bubble', style: { background: `${cat.color}22`, color: cat.color } }, cat.icon),
+                        h('div', null,
+                          h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
+                            h('strong', { style: { fontSize: '14px' } }, cat.name),
+                            h('span', { className: `badge-method ${exp.paymentMethod === 'UPI' ? 'badge-upi' : 'badge-cash'}` }, exp.paymentMethod)
+                          ),
+                          h('div', { style: { fontSize: '11px', color: 'var(--text-muted)' } }, `${dateStr} ${exp.note ? ' • ' + exp.note : ''}`)
+                        )
+                      ),
+                      h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+                        h('strong', { style: { color: 'var(--coral)', fontSize: '15px' } }, `-${formatCurrency(exp.amount)}`),
+                        h('button', {
+                          className: 'pill-btn',
+                          style: { padding: '4px 8px', fontSize: '11px', color: 'var(--text-muted)' },
+                          onClick: () => deleteExpense(exp)
+                        }, '✕')
+                      )
+                    );
+                  })
+                )
+          )
+        ),
+
+        // Toast Notification
+        toast && h('div', { className: 'toast' },
+          h('span', null, toast.msg),
+          toast.canUndo && h('span', { className: 'toast-undo', onClick: undoExpense }, 'UNDO')
+        ),
+
+        // Bottom Navigation Bar
+        h('nav', { className: 'bottom-nav' },
+          h('div', {
+            className: `nav-item ${activeTab === 'log' ? 'active' : ''}`,
+            onClick: () => setActiveTab('log')
+          },
+            h('div', { className: 'nav-icon-box' }, '⚡'),
+            'Quick Log'
+          ),
+          h('div', {
+            className: `nav-item ${activeTab === 'analytics' ? 'active' : ''}`,
+            onClick: () => setActiveTab('analytics')
+          },
+            h('div', { className: 'nav-icon-box' }, '📊'),
+            'Analytics'
+          ),
+          h('div', {
+            className: `nav-item ${activeTab === 'report' ? 'active' : ''}`,
+            onClick: () => setActiveTab('report')
+          },
+            h('div', { className: 'nav-icon-box' }, '📅'),
+            'Monthly Report'
+          )
+        ),
+
+        // Adjust Balance Modal
+        showAdjustModal && h(AdjustBalanceModal, {
+          wallet: wallet,
+          onClose: () => setShowAdjustModal(false),
+          onSave: (cash, upi) => {
+            setWallet({ cash: Number(cash) || 0, upi: Number(upi) || 0 });
+            setShowAdjustModal(false);
+            showToastMessage('Wallet balances updated!');
+          },
+          onAddFunds: (amount, method) => {
+            const add = Number(amount) || 0;
+            if (add > 0) {
+              setWallet(prev => ({
+                ...prev,
+                upi: method === 'UPI' ? prev.upi + add : prev.upi,
+                cash: method === 'CASH' ? prev.cash + add : prev.cash
+              }));
+              setShowAdjustModal(false);
+              showToastMessage(`Added ${formatCurrency(add)} to ${method}!`);
+            }
+          }
+        })
+      );
+    }
+
+    // Modal Component for Setting Initial Balance & Adding Funds
+    function AdjustBalanceModal({ wallet, onClose, onSave, onAddFunds }) {
+      const [tab, setTab] = useState('set'); // 'set' or 'add'
+      const [upiInput, setUpiInput] = useState(wallet.upi.toString());
+      const [cashInput, setCashInput] = useState(wallet.cash.toString());
+      const [addAmount, setAddAmount] = useState('');
+      const [addMethod, setAddMethod] = useState('UPI');
+
+      const computedTotal = (parseFloat(upiInput) || 0) + (parseFloat(cashInput) || 0);
+
+      return h('div', { className: 'modal-backdrop', onClick: onClose },
+        h('div', { className: 'modal-sheet', onClick: e => e.stopPropagation() },
+          h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' } },
+            h('h3', { style: { fontSize: '18px', fontWeight: '800' } }, 'Manage Wallet Balances'),
+            h('button', { className: 'pill-btn', onClick: onClose }, '✕')
+          ),
+
+          // Tabs
+          h('div', { className: 'mode-toggle', style: { width: '100%', marginBottom: '14px' } },
+            h('div', {
+              className: `toggle-opt ${tab === 'set' ? 'selected-upi' : ''}`,
+              style: { flex: 1, justifyContent: 'center' },
+              onClick: () => setTab('set')
+            }, 'Set Current Total Balance'),
+            h('div', {
+              className: `toggle-opt ${tab === 'add' ? 'selected-cash' : ''}`,
+              style: { flex: 1, justifyContent: 'center' },
+              onClick: () => setTab('add')
+            }, '+ Add Funds / Salary')
+          ),
+
+          tab === 'set' ? h('div', null,
+            h('p', { style: { fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' } },
+              'Enter your current money in Cash and UPI/Bank. Future expenses will be subtracted real-time.'
+            ),
+            h('div', { style: { background: 'rgba(11,17,30,0.8)', padding: '12px', borderRadius: '14px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+              h('span', { style: { fontSize: '13px', color: 'var(--text-muted)' } }, 'Calculated Total:'),
+              h('strong', { style: { fontSize: '20px', color: 'var(--emerald)' } }, formatCurrency(computedTotal))
+            ),
+            h('label', { style: { fontSize: '12px', color: 'var(--text-muted)' } }, '📱 UPI / Online Bank Balance (₹)'),
+            h('input', {
+              className: 'input-field',
+              type: 'number',
+              value: upiInput,
+              onChange: e => setUpiInput(e.target.value)
+            }),
+            h('div', { style: { height: '10px' } }),
+            h('label', { style: { fontSize: '12px', color: 'var(--text-muted)' } }, '💵 Cash in Hand (₹)'),
+            h('input', {
+              className: 'input-field',
+              type: 'number',
+              value: cashInput,
+              onChange: e => setCashInput(e.target.value)
+            }),
+            h('button', {
+              className: 'primary-btn',
+              style: { background: 'var(--emerald)', marginTop: '16px' },
+              onClick: () => onSave(cashInput, upiInput)
+            }, 'Save Balances')
+          ) : h('div', null,
+            h('p', { style: { fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' } },
+              'Add salary, cash deposits, or money received to your balance.'
+            ),
+            h('div', { className: 'mode-toggle', style: { width: '100%', marginBottom: '12px' } },
+              h('div', {
+                className: `toggle-opt ${addMethod === 'UPI' ? 'selected-upi' : ''}`,
+                style: { flex: 1, justifyContent: 'center' },
+                onClick: () => setAddMethod('UPI')
+              }, '📱 To UPI / Bank'),
+              h('div', {
+                className: `toggle-opt ${addMethod === 'CASH' ? 'selected-cash' : ''}`,
+                style: { flex: 1, justifyContent: 'center' },
+                onClick: () => setAddMethod('CASH')
+              }, '💵 To Cash')
+            ),
+            h('label', { style: { fontSize: '12px', color: 'var(--text-muted)' } }, 'Amount to Deposit (₹)'),
+            h('input', {
+              className: 'input-field',
+              type: 'number',
+              placeholder: 'e.g. 5000',
+              value: addAmount,
+              onChange: e => setAddAmount(e.target.value)
+            }),
+            h('div', { className: 'quick-chips', style: { marginTop: '8px' } },
+              [500, 1000, 2000, 5000, 10000].map(p =>
+                h('div', {
+                  key: p,
+                  className: 'chip-btn',
+                  onClick: () => setAddAmount(prev => (Number(prev || 0) + p).toString())
+                }, `+₹${p}`)
+              )
+            ),
+            h('button', {
+              className: 'primary-btn',
+              style: { background: 'var(--emerald)', marginTop: '16px' },
+              onClick: () => onAddFunds(addAmount, addMethod)
+            }, `Add Funds to ${addMethod}`)
+          )
+        )
+      );
+    }
+
+    ReactDOM.render(h(App), document.getElementById('root'));
+  </script>
+</body>
+</html>

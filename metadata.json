@@ -1,0 +1,6 @@
+{
+  "name": "FinTrack",
+  "description": "Seamless 1-tap daily expense tracker and real-time cash & UPI balance budget calculator with visual analytics and monthly reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
